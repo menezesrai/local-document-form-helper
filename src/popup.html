@@ -1,41 +1,90 @@
 <!doctype html>
-<html lang="en">
+<html lang="pt-BR">
   <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Local Document Form Helper</title>
-    <link rel="stylesheet" href="popup.css">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Preencher formulário</title>
+    <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
+    <header>
+      <h1>Preencher formulário</h1>
+      <button id="end" class="link">Encerrar</button>
+    </header>
+    <div id="status" role="status" hidden></div>
     <main>
-      <p class="eyebrow">PUBLIC DEMO</p>
-      <h1>Prepare the form</h1>
-      <p class="intro">Choose the supported registration PDF and its contact TXT file. Both files stay in this browser.</p>
-
-      <label class="file-picker">
-        <span>Registration PDF</span>
-        <input id="pdf-file" type="file" accept="application/pdf,.pdf">
-      </label>
-
-      <label class="file-picker">
-        <span>Contact TXT</span>
-        <input id="txt-file" type="file" accept="text/plain,.txt">
-      </label>
-
-      <div id="status" class="notice" aria-live="polite">Select both files to review the extracted values.</div>
-
-      <section id="preview" class="hidden" aria-labelledby="preview-title">
-        <div class="section-heading">
-          <h2 id="preview-title">Review</h2>
-          <span>Fictional demo</span>
-        </div>
-        <dl id="preview-fields"></dl>
-      </section>
-
-      <button id="fill-form" type="button" disabled>Fill demonstration form</button>
-      <p class="footnote">This version only works with the included demo page. It never submits the form.</p>
+      <details id="vault">
+        <summary id="vault-title">Perfis</summary>
+        <p id="hint"></p>
+        <input id="pass" type="password" placeholder="Senha" aria-label="Senha" autocomplete="off" />
+        <input
+          id="confirm"
+          type="password"
+          placeholder="Repita a senha"
+          aria-label="Repita a senha"
+          autocomplete="off"
+        />
+        <button id="unlock">Abrir</button>
+      </details>
+      <div id="editor">
+        <label id="profiles" hidden>Perfil<select id="profile"></select></label>
+        <section>
+          <h2>1. Formulário</h2>
+          <p id="site"></p>
+          <button id="bind">Usar site atual</button>
+          <div id="opener" hidden>
+            <p id="button-label"></p>
+            <div class="row">
+              <button id="open">Abrir formulário</button
+              ><button id="forget" class="link">Remover botão</button>
+            </div>
+          </div>
+          <button id="pick-button" class="secondary">Selecionar botão de abertura (opcional)</button>
+        </section>
+        <section>
+          <h2>2. Documentos</h2>
+          <p>PDF com texto, XLSX, CSV, TSV ou TXT. Até 15 MB por arquivo.</p>
+          <div id="sources"></div>
+          <button id="another" class="link">+ Usar outro arquivo junto</button>
+        </section>
+        <section>
+          <h2>3. Campos</h2>
+          <p>Escolha um valor do arquivo e clique no campo correspondente no site.</p>
+          <div id="mappings"></div>
+          <button id="add" class="secondary">+ Adicionar campo</button>
+          <button id="demo" hidden>Usar campos do exemplo</button>
+        </section>
+        <details id="saving">
+          <summary>Salvar configuração</summary>
+          <p>
+            O perfil guarda as associações e o site neste navegador. Use um nome sem dados pessoais.
+          </p>
+          <label
+            >Nome do perfil<input
+              id="name"
+              maxlength="70"
+              autocomplete="off"
+              placeholder="Ex. Cadastro de clientes"
+          /></label>
+          <div class="row">
+            <button id="save">Salvar perfil</button
+            ><button id="delete" class="link" hidden>Excluir</button>
+          </div>
+        </details>
+        <footer><button id="fill">Revisar preenchimento</button></footer>
+      </div>
+      <p>Encerrar limpa o painel e bloqueia os perfis. Isso também acontece após 10 minutos sem uso.</p>
     </main>
+    <dialog id="review" aria-labelledby="title">
+      <h2 id="title">Conferir valores</h2>
+      <p id="destination"></p>
+      <div id="preview"></div>
+      <p>Confira os registros. O site poderá ler os dados assim que os campos forem preenchidos.</p>
+      <div class="row">
+        <button id="cancel" class="secondary" autofocus>Voltar</button
+        ><button id="accept">Preencher</button>
+      </div>
+    </dialog>
     <script type="module" src="popup.js"></script>
   </body>
 </html>
-

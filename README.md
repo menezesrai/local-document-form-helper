@@ -1,52 +1,47 @@
 # Local Document Form Helper
 
-This is a public demonstration of a browser extension I built for a private employee onboarding workflow. It reads one specific text-based registration PDF, combines it with a small TXT file containing contact details and prepares a form for review.
+Fiz essa extensão porque eu tinha que cadastrar a mesma pessoa em mais de um sistema. A ficha já vinha com os dados, mas eu ainda precisava abrir o PDF, procurar cada informação e digitar tudo de novo.
 
-The original extension works with private company systems. Their selectors, company mappings and credential rules are not part of this repository. The included demo page and employee record are fictional.
+No começo ela só funcionava com aquela ficha e com um formulário específico. Agora dá para escolher de onde vem cada dado e em qual campo do site ele entra. Dá inclusive para pegar o nome de um PDF e o e-mail de uma planilha no mesmo cadastro.
 
-## What the demo does
+## Como testar
 
-1. Reads a registration PDF locally in the browser.
-2. Extracts the employee, address and employment fields expected by the supported layout.
-3. Reads a TXT file containing a phone number and email address.
-4. Shows the extracted information before anything is changed.
-5. Fills the included demonstration form.
+Eu deixei um formulário e dois arquivos de exemplo na pasta `demo`. Para rodar, use o Node 24 com npm.
 
-The extension never submits the form. The user still reviews every field and decides what to do next.
-
-## Supported document
-
-The parser expects the labels and order used by `demo/sample-registration.pdf`. The matching HTML version is included so the layout can be inspected or printed again if needed.
-
-This is deliberately a layout-specific parser. It does not attempt to understand arbitrary PDFs, and it cannot read scanned documents without a text layer.
-
-## Run the project
-
-```powershell
-npm install
-npm test
+```sh
+npm ci
 npm run build
+npm run demo
 ```
 
-Then:
+1. Abra `chrome://extensions`, ative o modo do desenvolvedor e clique em **Carregar sem compactação**.
+2. Selecione a pasta `dist` que o build criou.
+3. Abra [o formulário de exemplo](http://127.0.0.1:4177/) e clique no ícone da extensão nessa aba.
+4. Clique em **Usar site atual** e escolha `demo/sample-registration.pdf`.
+5. Em **Usar outro arquivo junto**, selecione `demo/sample-contact.txt`.
+6. Clique em **Usar campos do exemplo**, confira os valores e clique em **Preencher**.
 
-1. Open `chrome://extensions` or `edge://extensions`.
-2. Enable developer mode.
-3. Choose **Load unpacked** and select the generated `dist` folder.
-4. Open `demo/index.html` in a browser tab.
-5. Select `demo/sample-registration.pdf` and `demo/sample-contact.txt` in the extension.
-6. Review the preview and choose **Fill demonstration form**.
+Para testar a configuração manual, pule o último passo. Clique em **Adicionar campo**, escolha `Employee`, clique em **Selecionar campo no site** e depois em **Full name** no formulário. Faça o mesmo com `Email`. Em **Revisar preenchimento** dá para corrigir os valores antes de passar os dados para o site.
 
-## Project structure
+## E no formulário que eu uso?
 
-- `src/` contains the extension source.
-- `demo/` contains the fictional registration record and form.
-- `test/` checks the document and contact parsers.
-- `scripts/` contains the local build step.
+Abra o site em uma aba HTTPS e clique no ícone da extensão. Se o cadastro só aparece depois de clicar em um botão como “Novo”, selecione esse botão primeiro. Clique em **Abrir formulário** para conseguir apontar os campos. Na próxima vez, se o formulário estiver fechado, a extensão tenta abrir e espera os campos aparecerem.
 
-The fictional PDF can be regenerated with `python scripts/create_sample_pdf.py` when ReportLab is available.
+Em planilhas, confira a aba, a linha com os títulos e o registro. Pode trocar a ordem das colunas. A extensão procura pelo título. Se você trocar “E-mail” por “Contato”, por exemplo, vai precisar escolher a origem de novo.
 
-## Privacy
+Se for usar o mesmo formulário outras vezes, abra **Perfis salvos**, crie uma senha e use **Salvar configuração**. Na próxima vez é só desbloquear, escolher o perfil e carregar os arquivos. Se estiver usando dois arquivos, confira qual deles vai em cada posição e se os dados são da mesma pessoa.
 
-Files are processed inside the extension. The demo has no server, analytics or external storage. The selected files and extracted values are kept only while the popup is open.
+## Algumas coisas que vale saber
 
+- O PDF precisa ter texto. A extensão lê campos de formulário e procura pares como `Nome: Ana`. Se o texto vier solto, dá para escolher uma linha e ajustar o valor na revisão. Linhas avulsas e títulos repetidos só valem para aquele preenchimento.
+- Aceita XLSX, CSV, TSV e TXT também. O limite é de 15 MB por arquivo. No Excel, fórmulas dependem do resultado que ficou salvo na planilha.
+- Funciona com campos comuns de texto, data, número e listas simples. Não testei todos os sites. Formulários dentro de iframes, campos de senha e componentes que imitam uma lista ficam de fora.
+- Se um campo já tiver outro valor, a extensão pede para conferir. Ela não clica em salvar nem envia o formulário. O site já consegue ler os dados assim que entram nos campos.
+
+Os arquivos são lidos no navegador. O perfil fica criptografado nele e guarda o site, os nomes dos campos e as associações. Não salva os arquivos nem os valores preenchidos. Evite colocar dados pessoais nos títulos das colunas e no nome do perfil. Não tem recuperação de senha.
+
+**Encerrar** limpa o painel e bloqueia os perfis. Depois de 10 minutos sem uso isso acontece sozinho. O que já foi preenchido continua no site.
+
+## Testes
+
+`npm test` roda os testes de leitura dos arquivos e dos perfis. Para testar o preenchimento no Chromium também, rode uma vez `npx playwright-core install chromium` e depois `npm run test:browser`. O teste usa um perfil temporário e um formulário local.

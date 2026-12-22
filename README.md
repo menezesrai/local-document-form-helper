@@ -1,12 +1,12 @@
 # Local Document Form Helper
 
-Fiz essa extensão porque eu tinha que cadastrar a mesma pessoa em mais de um sistema. A ficha já vinha com os dados, mas eu ainda precisava abrir o PDF, procurar cada informação e digitar tudo de novo.
+I built this because I kept having to register the same person in a few different systems at work. I already had their details in a PDF, so most of the job was finding the right line and typing it all over again.
 
-No começo ela só funcionava com aquela ficha e com um formulário específico. Agora dá para escolher de onde vem cada dado e em qual campo do site ele entra. Dá inclusive para pegar o nome de um PDF e o e-mail de uma planilha no mesmo cadastro.
+The first version only worked with that PDF and one particular form. Now you can pick which fields to use and where they go. You can even get someone's name from a PDF and their email from a spreadsheet for the same form.
 
-## Como testar
+## Try it out
 
-Eu deixei um formulário e dois arquivos de exemplo na pasta `demo`. Para rodar, use o Node 24 com npm.
+I put a sample form and a couple of files in `demo`. I'm using Node 24 and npm.
 
 ```sh
 npm ci
@@ -14,34 +14,36 @@ npm run build
 npm run demo
 ```
 
-1. Abra `chrome://extensions`, ative o modo do desenvolvedor e clique em **Carregar sem compactação**.
-2. Selecione a pasta `dist` que o build criou.
-3. Abra [o formulário de exemplo](http://127.0.0.1:4177/) e clique no ícone da extensão nessa aba.
-4. Clique em **Usar site atual** e escolha `demo/sample-registration.pdf`.
-5. Em **Usar outro arquivo junto**, selecione `demo/sample-contact.txt`.
-6. Clique em **Usar campos do exemplo**, confira os valores e clique em **Preencher**.
+1. Open `chrome://extensions`, turn on **Developer mode** and click **Load unpacked**.
+2. Select the `dist` folder created by the build.
+3. Open the [sample form](http://127.0.0.1:4177/) and click the extension icon in that tab.
+4. The panel is in Portuguese. Click **Usar site atual** to select the site and choose `demo/sample-registration.pdf`.
+5. Click **Usar outro arquivo junto** to add `demo/sample-contact.txt`.
+6. Click **Usar campos do exemplo** to load the sample mapping. Click **Revisar preenchimento** to check the values, then **Preencher** to fill the form.
 
-Para testar a configuração manual, pule o último passo. Clique em **Adicionar campo**, escolha `Employee`, clique em **Selecionar campo no site** e depois em **Full name** no formulário. Faça o mesmo com `Email`. Em **Revisar preenchimento** dá para corrigir os valores antes de passar os dados para o site.
+To set it up yourself, skip step 6. Click **Adicionar campo**, pick `Employee`, click **Selecionar campo no site** and then click **Full name** on the form. Do the same for `Email` from the TXT file. You can edit the values during review.
 
-## E no formulário que eu uso?
+## Using it on another site
 
-Abra o site em uma aba HTTPS e clique no ícone da extensão. Se o cadastro só aparece depois de clicar em um botão como “Novo”, selecione esse botão primeiro. Clique em **Abrir formulário** para conseguir apontar os campos. Na próxima vez, se o formulário estiver fechado, a extensão tenta abrir e espera os campos aparecerem.
+Open the site over HTTPS and click the extension icon. If you usually have to click something like **New** before you can see the form, use **Selecionar botão de abertura** to pick that button first. Click **Abrir formulário** to open the form and start picking fields. Next time, if the form is closed, the extension will try to open it and wait for the fields to show up.
 
-Em planilhas, confira a aba, a linha com os títulos e o registro. Pode trocar a ordem das colunas. A extensão procura pelo título. Se você trocar “E-mail” por “Contato”, por exemplo, vai precisar escolher a origem de novo.
+For spreadsheets, check the sheet, the header row and the record you want to use. You can move columns around. The extension looks them up by header, so if you rename `Email` to `Contact`, you'll have to pick that column again.
 
-Se for usar o mesmo formulário outras vezes, abra **Perfis salvos**, crie uma senha e use **Salvar configuração**. Na próxima vez é só desbloquear, escolher o perfil e carregar os arquivos. Se estiver usando dois arquivos, confira qual deles vai em cada posição e se os dados são da mesma pessoa.
+If you use the same form often, you can save the setup. Open **Perfis salvos**, create a password and use **Salvar configuração** to save the mapping. Next time, unlock your profiles, pick one and load the files. If you're combining files, double-check that each file is in the right slot and the records belong to the same person.
 
-## Algumas coisas que vale saber
+## A few limitations
 
-- O PDF precisa ter texto. A extensão lê campos de formulário e procura pares como `Nome: Ana`. Se o texto vier solto, dá para escolher uma linha e ajustar o valor na revisão. Linhas avulsas e títulos repetidos só valem para aquele preenchimento.
-- Aceita XLSX, CSV, TSV e TXT também. O limite é de 15 MB por arquivo. No Excel, fórmulas dependem do resultado que ficou salvo na planilha.
-- Funciona com campos comuns de texto, data, número e listas simples. Não testei todos os sites. Formulários dentro de iframes, campos de senha e componentes que imitam uma lista ficam de fora.
-- Se um campo já tiver outro valor, a extensão pede para conferir. Ela não clica em salvar nem envia o formulário. O site já consegue ler os dados assim que entram nos campos.
+- PDFs need a text layer. The extension reads fillable fields and looks for labels like `Name: Ana`. For plain text you can pick a line and trim it during review. Lines without labels and columns with duplicate headers only work for the current session.
+- It also reads XLSX, CSV, TSV and TXT files. The limit is 15 MB per file. Excel formulas need a cached result in the workbook.
+- I've tested standard text, date and number fields and simple dropdowns. Passwords, forms inside iframes and custom dropdown widgets aren't supported.
+- The extension stops if a field already has a different value. It doesn't click Save or submit the form. The site can read the values as soon as they're filled in.
 
-Os arquivos são lidos no navegador. O perfil fica criptografado nele e guarda o site, os nomes dos campos e as associações. Não salva os arquivos nem os valores preenchidos. Evite colocar dados pessoais nos títulos das colunas e no nome do perfil. Não tem recuperação de senha.
+## What gets saved
 
-**Encerrar** limpa o painel e bloqueia os perfis. Depois de 10 minutos sem uso isso acontece sozinho. O que já foi preenchido continua no site.
+Files are read locally. A saved profile contains the site, field names and mapping rules. It's encrypted and stored in your browser. The files and the values you fill in aren't saved in the profile. Keep personal information out of profile names and column headers. There's no password recovery.
 
-## Testes
+**Encerrar** clears the panel and locks your profiles. This also happens after 10 minutes of inactivity. Anything already filled in stays on the site.
 
-`npm test` roda os testes de leitura dos arquivos e dos perfis. Para testar o preenchimento no Chromium também, rode uma vez `npx playwright-core install chromium` e depois `npm run test:browser`. O teste usa um perfil temporário e um formulário local.
+## Tests
+
+Run `npm test` for the file readers and profiles. To try the full flow in Chromium, run `npx playwright-core install chromium` once, then `npm run test:browser`. The browser test uses a temporary profile and a local form.

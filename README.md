@@ -25,20 +25,37 @@ To set it up yourself, skip step 6. Click **Adicionar campo**, pick `Employee`, 
 
 ## Using it on another site
 
-Open the site over HTTPS and click the extension icon. If you usually have to click something like **New** before you can see the form, use **Selecionar botão de abertura** to pick that button first. Click **Abrir formulário** to open the form and start picking fields. Next time, if the form is closed, the extension will try to open it and wait for the fields to show up.
+Open the site over HTTPS, click the extension icon and choose **Usar site atual**. If you can already see the form, you can start picking fields.
+
+On some sites I have to click **New** and then **Fornecedor** just to get to the form. Here's how I set that up.
+
+1. Click **Selecionar botão de abertura** and pick **New** on the site.
+2. Click **Abrir formulário**. If that opens the form, you're done with this part.
+3. If you get a menu instead, click **Selecionar segundo botão** and pick **Fornecedor**. Click **Abrir formulário** again to open the form.
 
 For spreadsheets, check the sheet, the header row and the record you want to use. You can move columns around. The extension looks them up by header, so if you rename `Email` to `Contact`, you'll have to pick that column again.
 
-If you use the same form often, you can save the setup. Open **Perfis salvos**, create a password and use **Salvar configuração** to save the mapping. Next time, unlock your profiles, pick one and load the files. If you're combining files, double-check that each file is in the right slot and the records belong to the same person.
+### Dates and amounts
 
-## A few limitations
+I ran into this when I tried filling in a hire date in Odoo. The PDF said `05/01/2026`. I meant January 5, but the form was in English and I got May 1.
 
-- PDFs need a text layer. The extension reads fillable fields and looks for labels like `Name: Ana`. For plain text you can pick a line and trim it during review. Lines without labels and columns with duplicate headers only work for the current session.
-- It also reads XLSX, CSV, TSV and TXT files. The limit is 15 MB per file. Excel formulas need a cached result in the workbook.
-- I've tested standard text, date and number fields and simple dropdowns. Passwords, forms inside iframes and custom dropdown widgets aren't supported.
-- The extension stops if a field already has a different value. It doesn't click Save or submit the form. The site can read the values as soon as they're filled in.
+If the site expects the month first, choose **Data dos EUA** under **Formato no site** for that field. You'll see `01/05/2026` when you review it.
+
+For a text box that expects `3450.00` instead of `3.450,00`, pick **Número com ponto decimal**. The extension does this automatically for number inputs. If the site starts the field at zero, you can let the extension replace it just this once. It leaves other existing values alone.
+
+## Files I've tried
+
+- PDFs with fillable text fields, columns and labels like `Name: Ana`. You can also pick a whole line and edit it before filling the form.
+- Scanned PDFs, up to three scanned pages per file. The extension runs [Tesseract](https://github.com/naptha/tesseract.js-core) locally with [Portuguese language data](https://github.com/naptha/tessdata). I'd double-check names, dates and amounts.
+- XLSX, CSV, TSV and TXT files. Excel formulas need a cached result in the workbook.
+
+The limit is 15 MB per file. OCR results, lines without labels and columns with duplicate headers have to be picked again when you change files.
+
+I've tested standard text, date and number fields and simple dropdowns. Passwords, forms inside iframes and custom dropdowns aren't supported. The extension doesn't click Save or submit the form, but the site can read the values as soon as they're filled in.
 
 ## What gets saved
+
+To reuse a setup, open **Perfis salvos**, create a password and go to **Salvar configuração**. Give the profile a name and click **Salvar perfil**. Next time, unlock your profiles, pick one and load the files. If you're combining files, check that each file is in the right slot and the records belong to the same person.
 
 Files are read locally. A saved profile contains the site, field names and mapping rules. It's encrypted and stored in your browser. The files and the values you fill in aren't saved in the profile. Keep personal information out of profile names and column headers. There's no password recovery.
 

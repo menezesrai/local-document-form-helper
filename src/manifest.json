@@ -1,12 +1,12 @@
 {
   "manifest_version": 3,
   "name": "Local Document Form Helper",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "minimum_chrome_version": "120",
   "description": "Escolha campos de PDFs e planilhas e confira os valores antes de preencher um formulário.",
   "permissions": ["activeTab", "scripting", "sidePanel"],
   "action": { "default_title": "Preencher com um documento" },
   "side_panel": { "default_path": "popup.html" },
   "background": { "service_worker": "panel.js" },
-  "content_security_policy": {"extension_pages": "script-src 'self'; object-src 'none'; connect-src 'self'"}
+  "content_security_policy": {"extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; connect-src 'self'"}
 }

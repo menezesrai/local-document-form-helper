@@ -19,9 +19,10 @@ export async function interact(origin, action, config = {}) {
         el.matches('button,[role="button"]') &&
         !el.closest("a") &&
         (!el.form || el.type === "button") &&
+        ((button === "second" && /^(fornecedor|cliente|funcionário|colaborador|pessoa (física|jurídica)|vendor|supplier|customer|employee)$/i.test(text)) ||
         /^(novo|nova|abrir|incluir|cadastrar|adicionar|criar|editar|cadastro|inserir|new|open|add|create|edit)\b/i.test(
           text.replace(/^[+\s]+/, ""),
-        ) &&
+        )) &&
         !/(salvar|confirmar|excluir|apagar|enviar|pagar|transferir|submit|save|delete|send)/i.test(
           text,
         ) &&
@@ -100,8 +101,8 @@ export async function interact(origin, action, config = {}) {
   }
   if (action === "probe")
     return { ok: true, demo: document.body.hasAttribute("data-document-form-demo") };
-  if (action === "pick" || action === "button") {
-    const button = action === "button";
+  if (action === "pick" || action === "button" || action === "second") {
+    const button = action === "second" ? "second" : action === "button";
     return new Promise((done) => {
       let highlight;
       function hover(e) {
@@ -154,12 +155,25 @@ export async function interact(origin, action, config = {}) {
       document.addEventListener("visibilitychange", cancel);
     });
   }
-  const { opener, targets = [], values = [] } = config;
+  const { opener, second, targets = [], values = [], zeros = [] } = config;
   const fields = () => targets.map((t) => resolve(t));
   if (action === "open" || (action === "prepare" && opener && !fields().some(Boolean))) {
-    const el = resolve(opener, true);
-    if (!el) return fail("Botão indisponível. Confira a página.");
-    el.click();
+    const alreadyOpen = second && resolve(second, "second");
+    if (!alreadyOpen) {
+      const el = resolve(opener, true);
+      if (!el) return fail("Botão indisponível. Confira a página.");
+      el.click();
+    }
+    if (second) {
+      let next;
+      for (let i = 0; i < 30 && allowed(); i++) {
+        next = resolve(second, "second");
+        if (next) break;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      if (!next || !allowed()) return fail("Segundo botão indisponível. Confira a página.");
+      next.click();
+    }
     if (action === "open") return { ok: true };
   }
   if (action === "prepare") {
@@ -175,6 +189,10 @@ export async function interact(origin, action, config = {}) {
   if (!nodes.every(Boolean) || new Set(nodes).size !== nodes.length)
     return fail("Campo duplicado ou indisponível.");
   const writes = [];
+  const ids = nodes.map(el => ({ id: el.id, field: el.getAttribute("data-field") }));
+  const replaceZero = (el, i) => zeros.includes(i) &&
+    ["number", "text"].includes(el.type) && /^0(?:[.,]0+)?$/.test(el.value) &&
+    /^-?\d+(?:\.\d+)?$/.test(values[i]);
   for (const [i, el] of nodes.entries()) {
     let value = values[i];
     if (el.matches("select")) {
@@ -185,7 +203,7 @@ export async function interact(origin, action, config = {}) {
       value = options[0].value;
     }
     if (el.type === "date") value = value.replace(/^(\d\d)\/(\d\d)\/(\d{4})$/, "$3-$2-$1");
-    if (!value || (el.value && el.value !== value))
+    if (!value || (el.value && el.value !== value && !replaceZero(el, i)))
       return fail(
         "O campo " + (i + 1) + " está preenchido ou sem valor de origem. Confira antes de continuar.",
       );
@@ -203,7 +221,7 @@ export async function interact(origin, action, config = {}) {
     if (!allowed() || resolve(targets[i]) !== el)
       return fail("A página mudou. Confira o preenchimento parcial.");
     if (el.value === writes[i]) continue;
-    if (el.value) return fail("O site preencheu outro campo. Revise os valores.");
+    if (el.value && !replaceZero(el, i)) return fail("O site preencheu outro campo. Revise os valores.");
     const proto =
       el instanceof HTMLInputElement
         ? HTMLInputElement.prototype
@@ -213,7 +231,23 @@ export async function interact(origin, action, config = {}) {
     Object.getOwnPropertyDescriptor(proto, "value").set.call(el, writes[i]);
     for (const name of ["input", "change"]) el.dispatchEvent(new Event(name, { bubbles: true }));
   }
-  return nodes.every((el, i) => el.isConnected && el.value === writes[i] && el.validity.valid)
+  // A reactive form may replace its inputs after the change handler returns.
+  await new Promise((r) => setTimeout(r, 350));
+  const matches = (el, i) => {
+    const expected = writes[i];
+    if (el?.validity.valid) {
+      if (el.value === expected) return true;
+      if (config.formats?.[i] === "decimal" && /^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(el.value))
+        return el.value.replaceAll(",", "") === expected;
+    }
+    // Some date pickers replace their input with a display button. Read only.
+    const { id, field } = ids[i];
+    if (config.formats?.[i] !== "usDate" || nodes[i].isConnected || !id || !field) return false;
+    const buttons = document.querySelectorAll("button#" + CSS.escape(id));
+    return buttons.length === 1 && visible(buttons[0]) &&
+      buttons[0].getAttribute("data-field") === field && buttons[0].value === expected;
+  };
+  return allowed() && fields().every(matches)
     ? { ok: true }
-    : fail("O site alterou ou recusou algum valor. Confira o formulário.");
+    : fail("O site mudou o formulário. Confira os valores antes de salvar.");
 }

@@ -1,5 +1,6 @@
 import { unlock, MemoryBox } from "./vault.js";
 import { readSource, FileProblem, columns, headerGuess } from "./source.js";
+import { formatForSite } from "./format.js";
 import { interact } from "./target.js";
 
 const $ = (id) => document.getElementById(id);
@@ -157,7 +158,7 @@ postpone();
     render();
     let sheets;
     try {
-      sheets = await readSource(file);
+      sheets = await readSource(file, (text) => { check(); status(text); });
     } catch (e) {
       if (e instanceof FileProblem) throw new Feedback(e.message);
       if (e instanceof RangeError)
@@ -176,6 +177,7 @@ postpone();
   }
   function update(data, sheet, header = headerGuess(sheet), record = header + 1) {
     data.pdf = sheet.pdf;
+    data.ocr = !!sheet.ocr;
     data.header = header;
     data.record = record;
     data.columns = columns(sheet, header, record);
@@ -192,6 +194,7 @@ postpone();
     sources.forEach((data, slot) => {
       const card = node("div");
       card.className = "source";
+      if (data.ocr) card.append(node("small", "Texto reconhecido por OCR. Confira acentos, números e datas."));
       const heading = node("div");
       heading.className = "row";
       heading.append(node("b", "Arquivo " + (slot + 1)));
@@ -275,8 +278,13 @@ postpone();
     $("destination").textContent = "";
     if ($("review").open) $("review").close(ok ? "yes" : "no");
   }
+  function opening() {
+    return [draft.opener?.text, draft.second?.text].filter(Boolean).join(" → ");
+  }
   function review(values) {
-    $("destination").textContent = draft.origin + (draft.opener ? " · " + draft.opener.text : "");
+    $("preview").replaceChildren();
+    const zeros = new Set();
+    $("destination").textContent = draft.origin + (draft.opener ? " · " + opening() : "");
     const inputs = draft.maps.map((map, i) => {
       const file = sources[map.slot],
         label = node("label", map.target.label);
@@ -294,15 +302,26 @@ postpone();
       );
       const input = node("input");
       input.autocomplete = "off";
-      input.value = values[i];
+      const converted = formatForSite(values[i], map.target.kind === "input:number" ? "decimal" : map.format);
+      requireThat(converted !== null, "Confira o formato de " + map.target.label + " ou ajuste a conversão.");
+      input.value = converted;
+      if (converted !== values[i]) label.append(node("small", "Original · " + values[i]));
       input.spellcheck = false;
       label.append(input);
       $("preview").append(label);
+      if ((map.target.kind === "input:number" || map.format === "decimal") && converted !== "0") {
+        const allow = node("label", "Substituir se estiver em zero, só desta vez");
+        const option = node("input");
+        option.type = "checkbox";
+        option.onchange = () => option.checked ? zeros.add(i) : zeros.delete(i);
+        allow.prepend(option);
+        $("preview").append(allow);
+      }
       return input;
     });
     return new Promise((resolve) => {
       $("review").onclose = () =>
-        resolve($("review").returnValue === "yes" ? inputs.map((el) => el.value.trim()) : null);
+        resolve($("review").returnValue === "yes" ? { values: inputs.map((el) => el.value.trim()), zeros: [...zeros] } : null);
       $("review").oncancel = (e) => {
         e.preventDefault();
         closeReview();
@@ -461,7 +480,7 @@ postpone();
       demo: response.result.demo,
     };
   }
-  async function pick(check, map) {
+  async function pick(check, map, second = false) {
     status(
       "Clique no " +
         (map
@@ -469,9 +488,12 @@ postpone();
           : "botão de abertura do site") +
         ". Esc cancela.",
     );
-    const { desc } = await execute(check, map ? "pick" : "button");
+    const { desc } = await execute(check, map ? "pick" : second ? "second" : "button");
     check();
-    if (map) map.target = desc;
+    if (map) {
+      map.target = desc;
+      delete map.format;
+    } else if (second) draft.second = desc;
     else draft.opener = desc;
     render();
     status(
@@ -479,12 +501,15 @@ postpone();
     );
   }
   bind("pick-button", (check) => pick(check));
+  bind("pick-next", (check) => pick(check, null, true));
+  bind("forget-next", () => { delete draft.second; render(); });
   bind("forget", () => {
+    delete draft.second;
     draft.opener = null;
     render();
   });
   bind("open", async (check) => {
-    await execute(check, "open", { opener: draft.opener });
+    await execute(check, "open", { opener: draft.opener, second: draft.second });
     check();
     status("Selecione os campos no formulário.");
   });
@@ -541,7 +566,9 @@ postpone();
     $("bind").textContent = draft.origin ? "Trocar de site" : "Usar site atual";
     $("bind").className = draft.origin ? "secondary" : "";
     $("opener").hidden = !draft.opener;
-    $("button-label").textContent = draft.opener?.text || "";
+    $("button-label").textContent = opening();
+    $("pick-next").hidden = !!draft.second;
+    $("forget-next").hidden = !draft.second;
     $("pick-button").hidden = !!draft.opener || !draft.origin;
     const ready = draft.origin && sources.some((s) => s.box);
     $("add").disabled = !ready;
@@ -612,6 +639,11 @@ postpone();
         if (!current.key) row.append(node("small", "Só desta vez. A origem não tem título único."));
       }
       row.append(target);
+      if (map.target?.kind === "input:text" && (map.format || /^(?:\d\d\/\d\d\/\d{4}|(?:R\$\s*)?-?[\d.]+,\d+)$/.test(current?.value))) {
+        const formats = ["original", "usDate", "decimal"];
+        menu(row, "Formato no site", ["Como no arquivo", "Data dos EUA (MM/DD/AAAA)", "Número com ponto decimal"],
+          Math.max(0, formats.indexOf(map.format)), (index) => { map.format = formats[index]; });
+      }
       $("mappings").append(row);
     }
   }
@@ -625,11 +657,12 @@ postpone();
     const edited = await review(values);
     check();
     if (!edited) return;
-    requireThat(edited.every(Boolean), "Confira os valores vazios.");
+    requireThat(edited.values.every(Boolean), "Confira os valores vazios.");
     status("Localizando o formulário…");
-    const doc = await execute(check, "prepare", { opener: draft.opener, targets }, initial);
+    const doc = await execute(check, "prepare", { opener: draft.opener, second: draft.second, targets }, initial);
     check();
-    await execute(check, "fill", { targets, values: edited }, doc);
+    const formats = draft.maps.map(m => m.format || "original");
+    await execute(check, "fill", { targets, formats, ...edited }, doc);
     check();
     status("Campos preenchidos. Confira no site antes de salvar.");
   });
